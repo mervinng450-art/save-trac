@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Personal Expense &amp; Savings Tracker</title>
+</head>
+<body>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- AUTH VIEW -->
+  <section id="auth-view" class="auth-wrap">
+    <div class="auth-card">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">Rp</div>
+        <div>
+          <h1>Expense Tracker</h1>
+          <p class="muted">Catatan Pemasukan &amp; Tabungan Pribadi</p>
+        </div>
+      </div>
+
+      <div class="tab-bar">
+        <button type="button" id="tab-login" class="tab-btn active">Masuk</button>
+        <button type="button" id="tab-register" class="tab-btn">Daftar Akun</button>
+      </div>
+
+      <div id="auth-error" class="alert alert-error hidden"></div>
+
+      <form id="auth-form" class="stack">
+        <label class="field">
+          <span>Username</span>
+          <input id="auth-username" type="text" autocomplete="username" minlength="3" maxlength="20"
+                 placeholder="contoh: budi_01" required>
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input id="auth-password" type="password" autocomplete="current-password" minlength="4" maxlength="72"
+                 placeholder="Minimal 4 karakter" required>
+        </label>
+        <button type="submit" id="auth-submit" class="btn btn-primary full">Masuk</button>
+      </form>
+      <p class="hint">Username hanya huruf kecil, angka, dan underscore (_). Data tersimpan aman di database SQLite.</p>
+    </div>
+  </section>
+
+  <!-- APP SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand sidebar-brand">
+        <div class="brand-icon" aria-hidden="true">Rp</div>
+        <div>
+          <strong>Expense Tracker</strong>
+          <div id="active-user" class="muted small">-</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button type="button" class="nav-btn active" data-view="dashboard">Dashboard</button>
+        <button type="button" class="nav-btn" data-view="transactions">Transaksi</button>
+        <button type="button" class="nav-btn" data-view="statistics">Statistik &amp; Target</button>
+        <button type="button" class="nav-btn" data-view="io">Ekspor &amp; Impor</button>
+        <button type="button" class="nav-btn" data-view="account">Akun</button>
+      </nav>
+
+      <button type="button" id="btn-logout" class="btn btn-ghost full logout-btn">Logout</button>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <h2 id="page-title">Dashboard</h2>
+        <button type="button" id="btn-add-tx" class="btn btn-primary">+ Tambah Transaksi</button>
+      </header>
+
+      <!-- VIEW: DASHBOARD -->
+      <section id="view-dashboard" class="view">
+        <div class="kpi-grid">
+          <div class="card kpi">
+            <span class="muted small">Saldo Bersih</span>
+            <strong id="kpi-saldo" class="num">Rp 0</strong>
+          </div>
+          <div class="card kpi">
+            <span class="muted small">Total Pemasukan</span>
+            <strong id="kpi-masuk" class="num text-success">Rp 0</strong>
+          </div>
+          <div class="card kpi">
+            <span class="muted small">Total Pengeluaran</span>
+            <strong id="kpi-keluar" class="num text-danger">Rp 0</strong>
+          </div>
+          <div class="card kpi">
+            <span id="kpi-bulan-label" class="muted small">Pengeluaran Bulan Ini</span>
+            <strong id="kpi-bulan-keluar" class="num">Rp 0</strong>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card stack-sm">
+            <div class="row-between">
+              <h3>Batas Pengeluaran Bulanan</h3>
+              <span id="dash-budget-badge" class="badge">Belum Diatur</span>
+            </div>
+            <progress id="dash-budget-bar" value="0" max="100"></progress>
+            <p id="dash-budget-text" class="muted small">-</p>
+          </div>
+          <div class="card stack-sm">
+            <div class="row-between">
+              <h3>Target Tabungan</h3>
+              <span id="dash-goal-badge" class="badge">0%</span>
+            </div>
+            <progress id="dash-goal-bar" value="0" max="100" class="progress-success"></progress>
+            <p id="dash-goal-text" class="muted small">-</p>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>Tren Pemasukan vs Pengeluaran</h3>
+            <div id="dash-chart" class="chart-box"></div>
+          </div>
+          <div class="card">
+            <h3>Top 5 Pengeluaran Bulan Ini</h3>
+            <div id="dash-top-kat" class="stack-sm"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <h3>Transaksi Terbaru</h3>
+            <button type="button" id="btn-see-all" class="btn btn-ghost btn-sm">Lihat Semua</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th class="right">Jumlah</th><th>Catatan</th></tr>
+              </thead>
+              <tbody id="dash-recent-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: TRANSACTIONS -->
+      <section id="view-transactions" class="view hidden">
+        <div class="card stack-sm">
+          <div class="filter-grid">
+            <input id="f-q" type="text" placeholder="Cari kategori / catatan...">
+            <input id="f-id" type="number" min="1" placeholder="ID">
+            <select id="f-jenis">
+              <option value="">Semua Jenis</option>
+              <option value="Pemasukan">Pemasukan</option>
+              <option value="Pengeluaran">Pengeluaran</option>
+            </select>
+            <input id="f-bulan" type="month" title="Filter bulan">
+            <input id="f-start" type="date" title="Tanggal mulai">
+            <input id="f-end" type="date" title="Tanggal akhir">
+            <input id="f-min" type="text" placeholder="Min (mis: 50.000)">
+            <input id="f-max" type="text" placeholder="Max (mis: 500.000)">
+            <select id="f-sort">
+              <option value="tanggal_desc">Tanggal Terbaru</option>
+              <option value="tanggal_asc">Tanggal Terlama</option>
+              <option value="nominal_desc">Nominal Terbesar</option>
+              <option value="nominal_asc">Nominal Terkecil</option>
+              <option value="kategori_asc">Kategori A-Z</option>
+              <option value="id_asc">ID Terkecil</option>
+            </select>
+          </div>
+          <div class="row-between wrap-gap">
+            <div class="btn-row">
+              <button type="button" id="btn-apply-filter" class="btn btn-primary btn-sm">Terapkan Filter</button>
+              <button type="button" id="btn-reset-filter" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="btn-export-filter-txt" class="btn btn-ghost btn-sm">Ekspor TXT (Filter)</button>
+              <button type="button" id="btn-export-filter-csv" class="btn btn-ghost btn-sm">Ekspor CSV (Filter)</button>
+            </div>
+          </div>
+          <div id="tx-summary-bar" class="summary-bar"></div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th><th>Tanggal</th><th>Jenis</th><th>Kategori</th>
+                  <th class="right">Jumlah</th><th>Catatan</th><th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tx-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: STATISTICS -->
+      <section id="view-statistics" class="view hidden">
+        <div class="card">
+          <h3>Pengaturan Target &amp; Batas Bulanan</h3>
+          <form id="settings-form" class="filter-grid">
+            <label class="field">
+              <span>Target Tabungan (Rp, 0 = nonaktif)</span>
+              <input id="set-target" type="text" placeholder="contoh: 5.000.000">
+            </label>
+            <label class="field">
+              <span>Batas Pengeluaran / Bulan (Rp, 0 = nonaktif)</span>
+              <input id="set-batas" type="text" placeholder="contoh: 2.000.000">
+            </label>
+            <div class="align-end">
+              <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="stats-kpi-grid" class="kpi-grid"></div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>Rekap 12 Bulan Terakhir</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Bulan</th><th class="right">Pemasukan</th><th class="right">Pengeluaran</th><th class="right">Selisih</th></tr>
+                </thead>
+                <tbody id="stats-monthly-body"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card stack-sm">
+            <h3>Top 5 Kategori Sepanjang Waktu</h3>
+            <div id="stats-top-all" class="stack-sm"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: EXPORT / IMPORT -->
+      <section id="view-io" class="view hidden">
+        <div class="two-col">
+          <div class="card stack-sm">
+            <h3>Ekspor Laporan Lengkap</h3>
+            <label class="checkbox-row">
+              <input type="checkbox" id="export-timestamped">
+              <span>Tambahkan stempel tanggal &amp; waktu pada nama file</span>
+            </label>
+            <div class="btn-row">
+              <button type="button" id="btn-export-all-txt" class="btn btn-primary">Download TXT</button>
+              <button type="button" id="btn-export-all-csv" class="btn btn-ghost">Download CSV (UTF-8)</button>
+            </div>
+          </div>
+
+          <div class="card stack-sm">
+            <h3>Impor File CSV</h3>
+            <p class="muted small">Format 6 kolom: <code>ID,Tanggal,Jenis,Kategori,Jumlah,Catatan</code> atau 5 kolom tanpa ID.</p>
+            <input type="file" id="csv-file-input" accept=".csv,text/csv">
+            <button type="button" id="btn-preview-csv" class="btn btn-primary btn-sm">Preview CSV</button>
+            <div id="csv-preview-box" class="hidden stack-sm">
+              <div id="csv-preview-summary" class="alert"></div>
+              <div class="btn-row">
+                <button type="button" id="btn-import-new" class="btn btn-primary btn-sm">Impor Baru (Lewati Duplikat)</button>
+                <button type="button" id="btn-import-all" class="btn btn-ghost btn-sm">Impor Semua Baris Valid</button>
+              </div>
+              <div id="csv-preview-errors" class="small text-danger"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: ACCOUNT -->
+      <section id="view-account" class="view hidden">
+        <div class="two-col">
+          <div class="card stack-sm">
+            <h3>Ubah Password</h3>
+            <form id="pw-form" class="stack-sm">
+              <label class="field"><span>Password Lama</span><input id="pw-old" type="password" required></label>
+              <label class="field"><span>Password Baru</span><input id="pw-new" type="password" minlength="4" maxlength="72" required></label>
+              <button type="submit" class="btn btn-primary">Perbarui Password</button>
+            </form>
+          </div>
+          <div class="card stack-sm">
+            <h3>Zona Berbahaya</h3>
+            <form id="reset-form" class="stack-sm">
+              <label class="field">
+                <span>Reset semua transaksi, target &amp; batas (ketik <code>RESET</code>)</span>
+                <input id="reset-confirm" type="text" placeholder="RESET">
+              </label>
+              <button type="submit" class="btn btn-warning">Reset Semua Data</button>
+            </form>
+            <hr class="sep">
+            <form id="delete-form" class="stack-sm">
+              <label class="field"><span>Password konfirmasi</span><input id="del-pw" type="password" required></label>
+              <label class="field">
+                <span>Hapus akun permanen (ketik <code>HAPUS</code>)</span>
+                <input id="del-confirm" type="text" placeholder="HAPUS" required>
+              </label>
+              <button type="submit" class="btn btn-danger">Hapus Akun Permanen</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL TAMBAH / EDIT TRANSAKSI -->
+  <div id="tx-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tx-modal-title">
+    <div class="modal-card">
+      <div class="row-between">
+        <h3 id="tx-modal-title">Tambah Transaksi</h3>
+        <button type="button" id="btn-close-modal" class="btn btn-ghost btn-sm">Tutup</button>
+      </div>
+      <div id="tx-form-error" class="alert alert-error hidden"></div>
+      <form id="tx-form" class="stack-sm">
+        <input type="hidden" id="tx-id">
+        <label class="field">
+          <span>Tanggal</span>
+          <input id="tx-tanggal" type="date" required>
+        </label>
+        <label class="field">
+          <span>Jenis</span>
+          <select id="tx-jenis" required>
+            <option value="Pengeluaran">Pengeluaran</option>
+            <option value="Pemasukan">Pemasukan</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Kategori (maks. 40 karakter)</span>
+          <input id="tx-kategori" type="text" maxlength="40" placeholder="contoh: Makanan & Minuman" required>
+        </label>
+        <div id="kat-suggestions" class="chips"></div>
+        <label class="field">
+          <span>Jumlah (format Rupiah, mis. 50.000 atau 50.000,50)</span>
+          <input id="tx-jumlah" type="text" placeholder="50.000" required>
+        </label>
+        <label class="field">
+          <span>Catatan (opsional, maks. 120 karakter)</span>
+          <input id="tx-catatan" type="text" maxlength="120" placeholder="-">
+        </label>
+        <div class="btn-row end">
+          <button type="button" id="btn-cancel-modal" class="btn btn-ghost">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
